@@ -42,11 +42,8 @@ The local MVP supports standalone MongoDB with compensating cleanup on booking-w
 
 The root `render.yaml` defines a free Python web service. In Render, create a
 Blueprint from this GitHub repository and provide `MONGODB_URI` for a MongoDB
-Atlas cluster (with network access configured for Render) and a private
-`DJANGO_SECRET_KEY`. Generate a secret locally with
-`python -c "import secrets; print(secrets.token_urlsafe(64))"` and enter it
-directly in Render; never commit it. Render sets the production host and HTTPS
-settings.
+Atlas cluster (with network access configured for Render). Render generates a
+private `DJANGO_SECRET_KEY` and sets the production host and HTTPS settings.
 
 After the first successful deploy, open the service Shell and run
 `python backend/manage.py create_admin` to create the first administrator.
