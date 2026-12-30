@@ -1,0 +1,6 @@
+Django>=5.2,<5.3
+djangorestframework>=3.16,<3.17
+pymongo>=4.13,<5
+dnspython>=2.7,<3
+python-dotenv>=1.1,<2
+PyJWT>=2.10,<3

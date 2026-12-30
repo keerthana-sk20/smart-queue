@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f8fc">
+  <title>Smart Queue | {{ role|title }} dashboard</title>
+  <style>
+    :root { color-scheme: light; font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #172b4d; background: #f5f8fc; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; }
+    main { width: min(1080px, calc(100% - 32px)); margin: 0 auto; padding: 24px 0 60px; }
+    header { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
+    nav { display: flex; align-items: center; gap: 12px; font-weight: 700; }
+    .mark { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; color: white; background: #187b78; }
+    .userbar { display: flex; align-items: center; gap: 14px; color: #56677e; }
+    button, .button { padding: 11px 15px; border: 0; border-radius: 9px; color: white; background: #187b78; font: inherit; font-weight: 700; cursor: pointer; text-decoration: none; }
+    .logout { padding: 8px 11px; color: #187b78; background: #eaf5f4; }
+    .hero { margin-top: 32px; padding: clamp(24px, 5vw, 42px); border: 1px solid #e3eaf2; border-radius: 20px; background: white; }
+    .eyebrow { color: #187b78; font-size: .78rem; font-weight: 750; letter-spacing: .12em; text-transform: uppercase; }
+    h1 { margin: 10px 0; font-size: clamp(2rem, 5vw, 3rem); }
+    h2 { margin: 0 0 16px; font-size: 1.2rem; }
+    p { color: #56677e; line-height: 1.6; }
+    .notice, .error { margin: 18px 0; padding: 12px 15px; border-radius: 9px; line-height: 1.5; }
+    .notice { color: #1d6e4b; background: #e8f7ef; }
+    .error { color: #8d2929; background: #fff0ef; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin-top: 24px; }
+    .panel, .card { padding: 22px; border: 1px solid #e3eaf2; border-radius: 16px; background: white; }
+    .panel { margin-top: 24px; }
+    .card h3 { margin: 0 0 6px; }
+    .muted { color: #64748b; font-size: .92rem; }
+    form.stack { display: grid; gap: 12px; }
+    label { display: grid; gap: 6px; color: #315168; font-size: .9rem; font-weight: 650; }
+    input, select, textarea { width: 100%; padding: 10px 11px; border: 1px solid #ccd7e4; border-radius: 8px; color: #172b4d; font: inherit; }
+    textarea { min-height: 76px; resize: vertical; }
+    .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 10px; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; text-align: left; }
+    th, td { padding: 12px 10px; border-bottom: 1px solid #e9eef4; vertical-align: top; }
+    th { color: #64748b; font-size: .82rem; }
+    .inline { display: inline-block; margin: 3px 4px 3px 0; }
+    .small { padding: 8px 10px; font-size: .85rem; }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 12px; margin-top: 22px; }
+    .stat { padding: 17px; border-radius: 12px; background: #f4f8fb; }
+    .stat strong { display: block; font-size: 1.55rem; }
+    @media (max-width: 520px) { .userbar { width: 100%; justify-content: space-between; } }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <nav><span class="mark" aria-hidden="true">+</span><span>Smart Queue</span></nav>
+      <div class="userbar">
+        <span>{{ user.full_name }} · {{ role|title }}</span>
+        <form method="post" action="{% url 'logout' %}">
+          {% csrf_token %}<button class="logout" type="submit">Sign out</button>
+        </form>
+      </div>
+    </header>
+
+    <section class="hero">
+      <div class="eyebrow">{{ role|title }} dashboard</div>
+      {% if role == "patient" %}
+        <h1>Your care, all in one place.</h1>
+        <p>Find a clinic doctor, request an appointment, and follow your queue token.</p>
+      {% elif role == "doctor" %}
+        <h1>Your clinic queue.</h1>
+        <p>Today's appointments and patient queue for {{ doctor.specialty|default:"your clinic" }}.</p>
+      {% else %}
+        <h1>Clinic operations.</h1>
+        <p>Manage doctor access and review current clinic activity.</p>
+      {% endif %}
+      {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+      {% if notice %}<p class="notice" role="status">{{ notice }}</p>{% endif %}
+    </section>
+
+    {% if role == "patient" %}
+      <section class="panel">
+        <h2>Book an appointment</h2>
+        {% if doctors %}
+          <div class="grid">
+            {% for doctor in doctors %}
+              <article class="card">
+                <h3>Dr. {{ doctor.name }}</h3>
+                <p class="muted">{{ doctor.specialty }} · {{ doctor.duration }} minute slots · {{ doctor.timezone }}</p>
+                <p class="muted">Scheduled weekdays (ISO): {% for schedule in doctor.schedule %}{{ schedule.weekday }} {{ schedule.start_time }}–{{ schedule.end_time }}{% if not forloop.last %}; {% endif %}{% empty %}No active schedule{% endfor %}</p>
+                <form class="stack" method="post">
+                  {% csrf_token %}
+                  <input type="hidden" name="action" value="book">
+                  <input type="hidden" name="doctor_id" value="{{ doctor.id }}">
+                  <div class="row">
+                    <label>Date<input type="date" name="date" min="{{ today }}" required></label>
+                    <label>Start time<input type="time" name="time" required></label>
+                  </div>
+                  <label>Reason (optional)<textarea name="reason" maxlength="500"></textarea></label>
+                  <button type="submit">Book appointment</button>
+                </form>
+              </article>
+            {% endfor %}
+          </div>
+        {% else %}
+          <p>No doctors are accepting appointments yet. Please check again later.</p>
+        {% endif %}
+      </section>
+      <section class="panel">
+        <h2>Your appointments</h2>
+        {% if appointments %}
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Doctor</th><th>Appointment</th><th>Status</th><th>Queue token</th><th></th></tr></thead>
+              <tbody>
+                {% for appointment in appointments %}
+                  <tr>
+                    <td>{{ appointment.doctor_name }}</td>
+                    <td>{{ appointment.local_time }}</td>
+                    <td>{{ appointment.status|title }}</td>
+                    <td>{% if appointment.token %}#{{ appointment.token.token_number }} · {{ appointment.token.state|title }}{% else %}—{% endif %}</td>
+                    <td>
+                      {% if appointment.is_active_booking and appointment.status == "confirmed" %}
+                        <form method="post">
+                          {% csrf_token %}<input type="hidden" name="action" value="cancel">
+                          <input type="hidden" name="appointment_id" value="{{ appointment.id }}">
+                          <button class="small" type="submit">Cancel</button>
+                        </form>
+                      {% endif %}
+                    </td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}<p>No appointments yet.</p>{% endif %}
+      </section>
+    {% elif role == "doctor" %}
+      <section class="panel">
+        <h2>Today's queue · {{ queue_date }}</h2>
+        {% if queue_rows %}
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Token</th><th>Patient</th><th>Appointment</th><th>Reason</th><th>Status / action</th></tr></thead>
+              <tbody>
+                {% for row in queue_rows %}
+                  <tr>
+                    <td>#{{ row.token.token_number }}</td>
+                    <td>{{ row.patient.full_name }}{% if row.patient.phone %}<br><span class="muted">{{ row.patient.phone }}</span>{% endif %}</td>
+                    <td>{{ row.local_time }}</td>
+                    <td>{{ row.appointment.reason|default:"—" }}</td>
+                    <td>
+                      {{ row.token.state|title }}<br>
+                      {% if row.token.state == "waiting" %}
+                        <form class="inline" method="post">{% csrf_token %}<input type="hidden" name="token_id" value="{{ row.token.id }}"><button class="small" name="action" value="call">Call patient</button></form>
+                        <form class="inline" method="post">{% csrf_token %}<input type="hidden" name="token_id" value="{{ row.token.id }}"><button class="small" name="action" value="no_show">Mark no-show</button></form>
+                      {% elif row.token.state == "serving" %}
+                        <form class="inline" method="post">{% csrf_token %}<input type="hidden" name="token_id" value="{{ row.token.id }}"><button class="small" name="action" value="complete">Complete visit</button></form>
+                      {% endif %}
+                    </td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}<p>No appointments in today's queue.</p>{% endif %}
+      </section>
+    {% else %}
+      <section class="stats" aria-label="Clinic totals">
+        <div class="stat"><strong>{{ user_count }}</strong><span>Accounts</span></div>
+        <div class="stat"><strong>{{ doctor_count }}</strong><span>Doctors</span></div>
+        <div class="stat"><strong>{{ appointment_count }}</strong><span>Appointments</span></div>
+      </section>
+      <section class="panel">
+        <h2>Create doctor account</h2>
+        <form class="stack" method="post">
+          {% csrf_token %}
+          <div class="row">
+            <label>Doctor name<input name="full_name" maxlength="120" required></label>
+            <label>Email<input name="email" type="email" maxlength="254" required></label>
+          </div>
+          <div class="row">
+            <label>Specialty<input name="specialty" maxlength="100" required></label>
+            <label>Temporary password<input name="password" type="password" minlength="8" required></label>
+          </div>
+          <div class="row">
+            <label>Weekday<select name="weekday" required><option value="1">Monday</option><option value="2">Tuesday</option><option value="3">Wednesday</option><option value="4">Thursday</option><option value="5">Friday</option><option value="6">Saturday</option><option value="7">Sunday</option></select></label>
+            <label>Start time<input type="time" name="start_time" value="09:00" required></label>
+            <label>End time<input type="time" name="end_time" value="17:00" required></label>
+            <label>Slot length (minutes)<input type="number" name="slot_length_minutes" min="5" max="240" step="5" value="15" required></label>
+          </div>
+          <button type="submit">Create doctor and schedule</button>
+        </form>
+      </section>
+      <section class="panel">
+        <h2>Accounts</h2>
+        {% if users %}
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th>Specialty</th></tr></thead>
+              <tbody>{% for account in users %}<tr><td>{{ account.full_name }}</td><td>{{ account.email }}</td><td>{{ account.role|title }}</td><td>{% if account.is_active %}Active{% else %}Disabled{% endif %}</td><td>{{ account.doctor.specialty|default:"—" }}</td></tr>{% endfor %}</tbody>
+            </table>
+          </div>
+        {% else %}<p>No accounts yet.</p>{% endif %}
+      </section>
+    {% endif %}
+  </main>
+</body>
+</html>
