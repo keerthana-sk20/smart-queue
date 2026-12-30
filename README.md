@@ -44,6 +44,9 @@ The root `render.yaml` defines a free Python web service. In Render, create a
 Blueprint from this GitHub repository and provide `MONGODB_URI` for a MongoDB
 Atlas cluster (with network access configured for Render). Render generates a
 private `DJANGO_SECRET_KEY` and sets the production host and HTTPS settings.
+If the service already exists, sync the Blueprint after pulling changes so the
+generated secret is applied. For a manually created web service, set
+`DJANGO_SECRET_KEY` and `MONGODB_URI` in its Environment settings.
 
 After the first successful deploy, open the service Shell and run
 `python backend/manage.py create_admin` to create the first administrator.

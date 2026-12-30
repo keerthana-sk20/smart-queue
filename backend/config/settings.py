@@ -10,7 +10,7 @@ load_dotenv(BASE_DIR / ".env")
 SECRET_KEY = os.getenv("DJANGO_SECRET_KEY")
 if not SECRET_KEY or SECRET_KEY == "replace-with-a-random-secret-before-running":
     raise ImproperlyConfigured(
-        "Set DJANGO_SECRET_KEY in the project-root .env file before starting Django."
+        "Set DJANGO_SECRET_KEY in the Render environment or project-root .env file."
     )
 
 DEBUG = os.getenv("DEBUG", "false").strip().lower() in {"1", "true", "yes"}
@@ -89,7 +89,14 @@ REST_FRAMEWORK = {
     ],
 }
 
-MONGODB_URI = os.getenv("MONGODB_URI", "mongodb://localhost:27017/")
+MONGODB_URI = os.getenv("MONGODB_URI")
+if not MONGODB_URI:
+    if DEBUG:
+        MONGODB_URI = "mongodb://localhost:27017/"
+    else:
+        raise ImproperlyConfigured(
+            "Set MONGODB_URI to a reachable MongoDB Atlas connection string in Render."
+        )
 MONGODB_DATABASE = os.getenv("MONGODB_DATABASE", "smart_queue")
 MONGODB_SERVER_SELECTION_TIMEOUT_MS = int(
     os.getenv("MONGODB_SERVER_SELECTION_TIMEOUT_MS", "2000")
