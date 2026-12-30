@@ -4,3 +4,4 @@ pymongo>=4.13,<5
 dnspython>=2.7,<3
 python-dotenv>=1.1,<2
 PyJWT>=2.10,<3
+gunicorn>=23,<24
